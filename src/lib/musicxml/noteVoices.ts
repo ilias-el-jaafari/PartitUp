@@ -1,3 +1,5 @@
+import { parseXmlDocument } from '../xml/parseXml'
+
 const XML_NS = 'http://www.w3.org/XML/1998/namespace'
 
 export interface StaffLayerVoice {
@@ -20,7 +22,7 @@ export function resolveNoteVoices(
   voices: StaffLayerVoice[],
   overrides: Record<string, string> = {}
 ): Record<string, string> {
-  const doc = new DOMParser().parseFromString(mei, 'application/xml')
+  const doc = parseXmlDocument(mei)
   const map: Record<string, string> = {}
 
   const visit = (el: Element, staff: number | null, layer: number | null) => {

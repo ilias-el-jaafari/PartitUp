@@ -1,4 +1,5 @@
 import type { VoiceDefinition } from '../../types/voice'
+import { parseXmlDocument } from '../xml/parseXml'
 
 const XML_NS = 'http://www.w3.org/XML/1998/namespace'
 
@@ -268,7 +269,7 @@ export function meiToMusicXml(
   mei: string,
   options: { title?: string; overrides?: Record<string, string>; voices?: VoiceDefinition[] } = {}
 ): string {
-  const doc = new DOMParser().parseFromString(mei, 'application/xml')
+  const doc = parseXmlDocument(mei)
   const staves = findStaves(doc)
   collectTokens(doc, staves)
   relocate(staves, options.overrides ?? {}, options.voices ?? [])

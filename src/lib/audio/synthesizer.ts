@@ -1,6 +1,6 @@
 import { WorkerSynthesizer, Sequencer, audioBufferToWav } from 'spessasynth_lib'
 import { loadSoundFont } from './soundfontLoader'
-import { withoutSustainPedal } from './midiChannels'
+import { playbackBytes } from './playbackMidi'
 import type { VoiceDefinition } from '../../types/voice'
 
 let audioContext: AudioContext | null = null
@@ -19,9 +19,9 @@ let initPromise: Promise<{ synth: WorkerSynthesizer; sequencer: Sequencer }> | n
 // the worklet straight to the speakers leaves Safari/iOS (and some Chromium
 // builds) playing output 0 only. Each output therefore goes through its own
 // gain into one stereo master before the destination.
-const AUDIBLE_OUTPUTS = 17
+export const AUDIBLE_OUTPUTS = 17
 
-function connectAudibleOutputs(node: AudioWorkletNode, context: AudioContext) {
+export function connectAudibleOutputs(node: AudioWorkletNode, context: AudioContext) {
   const master = context.createGain()
   master.gain.value = 1
   const outputs = Math.min(node.numberOfOutputs, AUDIBLE_OUTPUTS)
@@ -132,14 +132,9 @@ export function getAudioEngine() {
 }
 
 export async function loadMidiData(midiBase64: string) {
-  midiBase64 = withoutSustainPedal(midiBase64)
   const { sequencer: seq } = await initAudioEngine()
 
-  const binaryString = atob(midiBase64)
-  const bytes = new Uint8Array(binaryString.length)
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i)
-  }
+  const bytes = playbackBytes(midiBase64)
 
   const ready = waitForSong(seq)
   seq.loadNewSongList([{ binary: bytes.buffer as ArrayBuffer }])
@@ -222,12 +217,7 @@ export async function renderToWav(
   const { synth: s } = await initAudioEngine()
   if (!s) throw new Error('Sintetizador no inicializado')
 
-  midiBase64 = withoutSustainPedal(midiBase64)
-  const binaryString = atob(midiBase64)
-  const bytes = new Uint8Array(binaryString.length)
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i)
-  }
+  const bytes = playbackBytes(midiBase64)
 
   sequencer?.loadNewSongList([{ binary: bytes.buffer as ArrayBuffer }])
 

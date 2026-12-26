@@ -106,7 +106,7 @@ export function applyMetronome(doc: Document) {
     const firstTempo = parseFloat(soundTempos[0]?.getAttribute('tempo') ?? '')
     if (Number.isFinite(firstTempo) && firstTempo >= 30 && firstTempo <= 240) bpm = firstTempo
   }
-  if (bpm === null) return
+  if (bpm === null) bpm = 120
   for (const sound of soundTempos) {
     sound.removeAttribute('tempo')
     if (sound.attributes.length === 0) sound.parentNode?.removeChild(sound)

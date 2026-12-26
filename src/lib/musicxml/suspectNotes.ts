@@ -1,3 +1,5 @@
+import { parseXmlDocument } from '../xml/parseXml'
+
 const XML_NS = 'http://www.w3.org/XML/1998/namespace'
 const PNAMES = ['c', 'd', 'e', 'f', 'g', 'a', 'b']
 
@@ -28,7 +30,7 @@ function local(el: Element): string {
 // Notes that jump an octave (or more) away from both neighbors and back are
 // usually an OMR octave error. The suggestion pulls the note back to the line.
 export function findSuspectNotes(mei: string): SuspectNote[] {
-  const doc = new DOMParser().parseFromString(mei, 'application/xml')
+  const doc = parseXmlDocument(mei)
   const suspects: SuspectNote[] = []
 
   const visitLayer = (layer: Element) => {

@@ -35,6 +35,16 @@ describe('prepareChoirScore', () => {
     expect(prepareChoirScore(xml)).toContain('tempo="96"')
   })
 
+  it('writes the default steady tempo when the score has no metronome', () => {
+    const xml = score(
+      '<score-part id="P1"><part-name>Soprano</part-name></score-part>',
+      `<part id="P1"><measure number="1">
+        <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration></note>
+      </measure></part>`,
+    )
+    expect(prepareChoirScore(xml)).toContain('tempo="120"')
+  })
+
   it('keeps soprano and alto and drops a piano staff that has no lyrics', () => {
     const xml = score(
       `<score-part id="P1"><part-name>Piano</part-name></score-part>`,

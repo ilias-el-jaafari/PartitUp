@@ -94,3 +94,13 @@ npm test
 npm run lint
 cd server && npm test && npm run lint
 ```
+
+`npm test` recorre partituras sintéticas y comprueba el audio: cada nota se apaga, no queda pedal, los compases llenan el tiempo, no se pierde ninguna voz cantada, el tempo es el impreso (o 120) y play y WAV usan el mismo MIDI.
+
+Para revisar las partituras de prueba, o una concreta:
+
+```bash
+npm run diagnose
+DIAGNOSE_FILE=ruta/a/partitura.musicxml npm run diagnose
+```
+

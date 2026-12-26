@@ -74,6 +74,40 @@ describe('cleanupMusicXml', () => {
     expect(out).not.toContain('<voice>2</voice>')
   })
 
+  it('keeps two sung lines on one staff instead of folding them together', () => {
+    const line = (voice: number, step: string, text: string) => Array.from({ length: 8 }, () =>
+      `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><voice>${voice}</voice><lyric><text>${text}</text></lyric></note>`
+    ).join('')
+    const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Soprano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    ${line(1, 'C', 'Ky')}
+    <backup><duration>8</duration></backup>
+    ${line(2, 'G', 'ri')}
+  </measure></part>
+</score-partwise>`
+    const out = cleanupMusicXml(xml)
+    expect(out).toContain('<voice>1</voice>')
+    expect(out).toContain('<voice>2</voice>')
+    expect(out).toContain('>Ky</text>')
+    expect(out).toContain('>ri</text>')
+  })
+
+  it('strips a damper pedal that was never released', () => {
+    const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Soprano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <direction><direction-type><pedal type="start"/></direction-type><sound damper-pedal="yes"/></direction>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration></note>
+  </measure></part>
+</score-partwise>`
+    const out = cleanupMusicXml(xml)
+    expect(out).not.toContain('pedal')
+    expect(out).not.toContain('damper-pedal')
+  })
+
   it('leaves an already clean MusicXML part structure in place', () => {
     const xml = `<?xml version="1.0"?>
 <score-partwise version="4.0">

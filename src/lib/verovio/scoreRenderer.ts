@@ -14,6 +14,8 @@ export interface RenderResult {
   fallbackMidi: string
   mei: string
   sounding: SoundingNote[]
+  /** MusicXML after choir cleanup, the same document Verovio engraved. */
+  practiceXml: string
 }
 
 let currentToolkit: VerovioToolkit | null = null
@@ -61,7 +63,7 @@ export async function loadScore(musicXml: string): Promise<RenderResult> {
     tk.loadData(xml)
   }
 
-  return { svg, pageCount, midi, fallbackMidi, mei, sounding }
+  return { svg, pageCount, midi, fallbackMidi, mei, sounding, practiceXml: xml }
 }
 
 export async function renderPage(page: number): Promise<string> {

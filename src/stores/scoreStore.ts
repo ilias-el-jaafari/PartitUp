@@ -15,6 +15,7 @@ import { rememberScore } from '../lib/memory/practiceMemory'
 
 interface ScoreState {
   musicXml: string | null
+  practiceXml: string | null
   mei: string | null
   editedMei: string | null
   svgContent: string | null
@@ -70,11 +71,12 @@ async function readFileAsText(file: File): Promise<string> {
 }
 
 function emptyScore(): Pick<ScoreState,
-  'musicXml' | 'mei' | 'editedMei' | 'svgContent' | 'rawMidiBase64' | 'fallbackMidiBase64' |
+  'musicXml' | 'practiceXml' | 'mei' | 'editedMei' | 'svgContent' | 'rawMidiBase64' | 'fallbackMidiBase64' |
   'sounding' | 'midiBase64' | 'pageCount' | 'currentPage' | 'isLoading' | 'error' | 'fileName' | 'omrMessage'
 > {
   return {
     musicXml: null,
+    practiceXml: null,
     mei: null,
     editedMei: null,
     svgContent: null,
@@ -109,6 +111,7 @@ export const useScoreStore = create<ScoreState>((set, get) => ({
       omrMessage: null,
       svgContent: null,
       musicXml: null,
+      practiceXml: null,
       mei: null,
       editedMei: null,
       midiBase64: null,
@@ -158,6 +161,7 @@ export const useScoreStore = create<ScoreState>((set, get) => ({
       const fileName = name ?? get().fileName
       set({
         musicXml: xml,
+        practiceXml: result.practiceXml,
         mei: result.mei,
         editedMei: null,
         svgContent: result.svg,
@@ -251,7 +255,9 @@ export const useScoreStore = create<ScoreState>((set, get) => ({
     const overrides = useCorrectionStore.getState().noteVoiceOverrides
     const noteVoices = resolveNoteVoices(mei, voices, overrides)
     const voiceChannels = Object.fromEntries(voices.map((v) => [v.id, v.midiChannel]))
-    const fallbackMap = state.musicXml ? computeVoiceChannelMap(state.musicXml, voices) : voiceChannels
+    const fallbackMap = (state.practiceXml ?? state.musicXml)
+      ? computeVoiceChannelMap(state.practiceXml ?? state.musicXml ?? '', voices)
+      : voiceChannels
     const built = rewriteMidiChannels({
       midiBase64: state.rawMidiBase64,
       notes: state.sounding,

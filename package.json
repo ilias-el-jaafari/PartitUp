@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "tsc -b --pretty false",
     "test": "vitest run",
+    "diagnose": "vitest run src/lib/pipeline/diagnoseCli.test.ts --disable-console-intercept",
     "preview": "vite preview"
   },
   "dependencies": {

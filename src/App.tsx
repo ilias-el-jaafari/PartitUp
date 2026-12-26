@@ -14,6 +14,7 @@ import { getPreferences } from './lib/memory/practiceMemory'
 export default function App() {
   const svgContent = useScoreStore((s) => s.svgContent)
   const musicXml = useScoreStore((s) => s.musicXml)
+  const practiceXml = useScoreStore((s) => s.practiceXml)
   const identifyFromMusicXml = useVoiceStore((s) => s.identifyFromMusicXml)
   const resetVoices = useVoiceStore((s) => s.reset)
   const isIdentified = useVoiceStore((s) => s.isIdentified)
@@ -30,12 +31,13 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (musicXml) {
-      identifyFromMusicXml(musicXml)
+    const xml = practiceXml ?? musicXml
+    if (xml) {
+      identifyFromMusicXml(xml)
     } else {
       resetVoices()
     }
-  }, [musicXml, identifyFromMusicXml, resetVoices])
+  }, [musicXml, practiceXml, identifyFromMusicXml, resetVoices])
 
   useEffect(() => {
     if (!musicXml || !isIdentified) return

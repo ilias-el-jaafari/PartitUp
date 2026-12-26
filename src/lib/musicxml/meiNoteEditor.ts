@@ -2,6 +2,8 @@
 // SVG element id used for selection). Used by the manual correction feature to
 // nudge pitches and delete spurious notes, then re-render score + audio.
 
+import { parseXmlDocument } from '../xml/parseXml'
+
 const XML_NS = 'http://www.w3.org/XML/1998/namespace'
 
 const PNAMES = ['c', 'd', 'e', 'f', 'g', 'a', 'b']
@@ -56,7 +58,7 @@ export function transposeNotesDiatonic(
   deltaSteps: number,
   fifths: number
 ): string {
-  const doc = new DOMParser().parseFromString(mei, 'application/xml')
+  const doc = parseXmlDocument(mei)
   const ids = new Set(noteIds)
 
   forEachMatchingNote(doc, ids, (note) => {
@@ -88,7 +90,7 @@ export function transposeNotesDiatonic(
 
 // Replace the given notes with rests of the same duration, preserving timing.
 export function deleteNotesToRests(mei: string, noteIds: Iterable<string>): string {
-  const doc = new DOMParser().parseFromString(mei, 'application/xml')
+  const doc = parseXmlDocument(mei)
   const ids = new Set(noteIds)
 
   forEachMatchingNote(doc, ids, (note) => {
@@ -129,7 +131,7 @@ export function restsToNotes(
   restIds: Iterable<string>,
   fifths: number
 ): string {
-  const doc = new DOMParser().parseFromString(mei, 'application/xml')
+  const doc = parseXmlDocument(mei)
   const ids = new Set(restIds)
 
   const rests = elementsByLocalName(doc, 'rest')

@@ -27,12 +27,14 @@ export function ScoreViewer() {
     <div className="flex-1 flex flex-col bg-gray-50 overflow-hidden min-w-0 min-h-0">
       <CorrectionToolbar />
 
-      <div className="bg-white border-b border-gray-200 px-4 py-2 flex items-center justify-between shrink-0">
+      <div className="bg-white border-b border-gray-200 px-2 sm:px-4 py-2 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <button
-            onClick={prevPage}
+            type="button"
+            onClick={() => { void prevPage() }}
             disabled={currentPage <= 1}
-            className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="min-h-11 min-w-11 p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Página anterior"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -40,9 +42,11 @@ export function ScoreViewer() {
             Página {currentPage} de {pageCount}
           </span>
           <button
-            onClick={nextPage}
+            type="button"
+            onClick={() => { void nextPage() }}
             disabled={currentPage >= pageCount}
-            className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="min-h-11 min-w-11 p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Página siguiente"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
@@ -50,8 +54,10 @@ export function ScoreViewer() {
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => setZoom((z) => Math.max(50, z - 10))}
-            className="p-1.5 rounded hover:bg-gray-100 transition-colors"
+            className="min-h-11 min-w-11 p-1.5 rounded hover:bg-gray-100"
+            aria-label="Alejar"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -59,19 +65,21 @@ export function ScoreViewer() {
             {zoom}%
           </span>
           <button
+            type="button"
             onClick={() => setZoom((z) => Math.min(200, z + 10))}
-            className="p-1.5 rounded hover:bg-gray-100 transition-colors"
+            className="min-h-11 min-w-11 p-1.5 rounded hover:bg-gray-100"
+            aria-label="Acercar"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      <div ref={scrollRef} className="flex-1 overflow-auto p-6">
+      <div ref={scrollRef} className="flex-1 overflow-auto p-2 sm:p-6">
         <div
           ref={scoreContainerRef}
-          className="score-container mx-auto bg-white shadow-sm rounded-lg p-4"
-          style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
+          className={`score-container bg-white shadow-sm rounded-lg p-2 sm:p-4 ${zoom > 100 ? '' : 'mx-auto'}`}
+          style={{ width: `${zoom}%` }}
           dangerouslySetInnerHTML={{ __html: svgContent }}
         />
       </div>

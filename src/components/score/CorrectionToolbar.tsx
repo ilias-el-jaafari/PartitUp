@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Undo2, Redo2, MousePointer2, X, ArrowUp, ArrowDown, Trash2, Plus, ChevronDown, ChevronUp } from 'lucide-react'
 import { useCorrectionStore } from '../../stores/correctionStore'
 import { useVoiceStore } from '../../stores/voiceStore'
@@ -7,8 +7,13 @@ import { useEditHistory } from '../../stores/editHistoryStore'
 import { VOICE_LABELS, VoiceType } from '../../types/voice'
 import { findSuspectNotes } from '../../lib/musicxml/suspectNotes'
 
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 export function CorrectionToolbar() {
   const selectedNoteIds = useCorrectionStore((s) => s.selectedNoteIds)
+  const selectNotes = useCorrectionStore((s) => s.selectNotes)
   const clearSelection = useCorrectionStore((s) => s.clearSelection)
   const reassignSelectedTo = useCorrectionStore((s) => s.reassignSelectedTo)
   const correctionMode = useCorrectionStore((s) => s.correctionMode)
@@ -31,7 +36,36 @@ export function CorrectionToolbar() {
     return findSuspectNotes(mei).filter((note) => !dismissed.has(note.id))
   }, [mei, dismissed])
 
+  const currentSuspect = suspects[0]
+  const suspectSelected = Boolean(currentSuspect && selectedNoteIds.has(currentSuspect.id))
   const hasSelection = selectedNoteIds.size > 0
+
+  useEffect(() => {
+    if (!currentSuspect) return
+    selectNotes([currentSuspect.id])
+    const frame = window.requestAnimationFrame(() => {
+      const el = document.getElementById(currentSuspect.id)
+      el?.scrollIntoView({
+        block: 'center',
+        inline: 'nearest',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [currentSuspect?.id, selectNotes])
+
+  const applySuspect = () => {
+    if (!currentSuspect || !selectedNoteIds.has(currentSuspect.id)) return
+    if (currentSuspect.steps === null) {
+      const ok = window.confirm(
+        'Esta corrección quitará la nota y la convertirá en un silencio. ¿Quieres continuar?'
+      )
+      if (!ok) return
+      void deleteNoteIds([currentSuspect.id])
+      return
+    }
+    void nudgeNoteIds([currentSuspect.id], currentSuspect.steps)
+  }
 
   return (
     <div className="bg-white border-b border-gray-200 px-3 sm:px-4 py-2 flex flex-col gap-2 shrink-0">
@@ -39,7 +73,7 @@ export function CorrectionToolbar() {
         <button
           type="button"
           onClick={() => setCorrectionMode(!correctionMode)}
-          className="text-xs text-gray-500 hover:text-gray-800 underline-offset-2 hover:underline"
+          className="min-h-11 text-xs text-gray-500 hover:text-gray-800 underline-offset-2 hover:underline"
         >
           {correctionMode ? 'Ocultar corrección manual' : 'Corregir notas (solo si hace falta)'}
         </button>
@@ -53,8 +87,9 @@ export function CorrectionToolbar() {
             type="button"
             onClick={() => { void undoEdit() }}
             disabled={past === 0}
-            className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 transition-colors"
+            className="min-h-11 min-w-11 p-1.5 rounded hover:bg-gray-100 disabled:opacity-30"
             title="Deshacer (Ctrl+Z)"
+            aria-label="Deshacer"
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -62,32 +97,30 @@ export function CorrectionToolbar() {
             type="button"
             onClick={() => { void redoEdit() }}
             disabled={future === 0}
-            className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 transition-colors"
+            className="min-h-11 min-w-11 p-1.5 rounded hover:bg-gray-100 disabled:opacity-30"
             title="Rehacer (Ctrl+Shift+Z)"
+            aria-label="Rehacer"
           >
             <Redo2 className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {suspects.length > 0 && (
+      {currentSuspect && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-gray-600">{suspects[0].reason}</span>
+          <span className="text-gray-600">{currentSuspect.reason}</span>
           <button
             type="button"
-            className="px-2 py-1 rounded bg-amber-100 text-amber-900 hover:bg-amber-200"
-            onClick={() => {
-              const note = suspects[0]
-              if (note.steps === null) void deleteNoteIds([note.id])
-              else void nudgeNoteIds([note.id], note.steps)
-            }}
+            className="min-h-11 px-3 py-2 rounded bg-amber-100 text-amber-900 hover:bg-amber-200 disabled:opacity-40"
+            onClick={applySuspect}
+            disabled={!suspectSelected}
           >
             Aplicar
           </button>
           <button
             type="button"
-            className="px-2 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-50"
-            onClick={() => setDismissed((prev) => new Set(prev).add(suspects[0].id))}
+            className="min-h-11 px-3 py-2 rounded border border-gray-200 text-gray-600 hover:bg-gray-50"
+            onClick={() => setDismissed((prev) => new Set(prev).add(currentSuspect.id))}
           >
             Ignorar
           </button>
@@ -105,16 +138,16 @@ export function CorrectionToolbar() {
               <span className="text-sm text-blue-600 font-medium">
                 {selectedNoteIds.size} nota{selectedNoteIds.size > 1 ? 's' : ''}
               </span>
-              <button type="button" onClick={() => { void nudgeSelectedNotes(1) }} className="p-1.5 rounded border border-gray-200 text-gray-600 hover:bg-gray-100" title="Subir un tono">
+              <button type="button" onClick={() => { void nudgeSelectedNotes(1) }} className="min-h-11 min-w-11 p-1.5 rounded border border-gray-200 text-gray-600 hover:bg-gray-100" title="Subir un grado" aria-label="Subir un grado">
                 <ArrowUp className="w-4 h-4" />
               </button>
-              <button type="button" onClick={() => { void nudgeSelectedNotes(-1) }} className="p-1.5 rounded border border-gray-200 text-gray-600 hover:bg-gray-100" title="Bajar un tono">
+              <button type="button" onClick={() => { void nudgeSelectedNotes(-1) }} className="min-h-11 min-w-11 p-1.5 rounded border border-gray-200 text-gray-600 hover:bg-gray-100" title="Bajar un grado" aria-label="Bajar un grado">
                 <ArrowDown className="w-4 h-4" />
               </button>
-              <button type="button" onClick={() => { void deleteSelectedNotes() }} className="p-1.5 rounded border border-gray-200 text-gray-500 hover:bg-red-50 hover:text-red-600" title="Borrar nota">
+              <button type="button" onClick={() => { void deleteSelectedNotes() }} className="min-h-11 min-w-11 p-1.5 rounded border border-gray-200 text-gray-500 hover:bg-red-50 hover:text-red-600" title="Borrar nota" aria-label="Borrar nota">
                 <Trash2 className="w-4 h-4" />
               </button>
-              <button type="button" onClick={() => { void addNotesFromSelectedRests() }} className="p-1.5 rounded border border-gray-200 text-gray-500 hover:bg-green-50 hover:text-green-600" title="Convertir silencio en nota">
+              <button type="button" onClick={() => { void addNotesFromSelectedRests() }} className="min-h-11 min-w-11 p-1.5 rounded border border-gray-200 text-gray-500 hover:bg-green-50 hover:text-green-700" title="Convertir silencio en nota" aria-label="Convertir silencio en nota">
                 <Plus className="w-4 h-4" />
               </button>
               <div className="flex items-center gap-1 flex-wrap">
@@ -126,7 +159,7 @@ export function CorrectionToolbar() {
                       key={voice.id}
                       type="button"
                       onClick={() => reassignSelectedTo(voice.id)}
-                      className="px-2 py-1 text-xs rounded border transition-colors hover:opacity-80"
+                      className="min-h-11 px-2 py-1 text-xs rounded border hover:opacity-80"
                       style={{ borderColor: voice.color, color: voice.color, backgroundColor: `${voice.color}10` }}
                       title={`Asignar a ${label}`}
                     >
@@ -135,7 +168,7 @@ export function CorrectionToolbar() {
                   )
                 })}
               </div>
-              <button type="button" onClick={clearSelection} className="p-1.5 rounded hover:bg-gray-100 text-gray-500" title="Limpiar selección">
+              <button type="button" onClick={clearSelection} className="min-h-11 min-w-11 p-1.5 rounded hover:bg-gray-100 text-gray-500" title="Limpiar selección" aria-label="Limpiar selección">
                 <X className="w-4 h-4" />
               </button>
             </>

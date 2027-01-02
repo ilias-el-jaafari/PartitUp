@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { VoiceDefinition } from '../types/voice'
-import { type EnsembleKind, type VoiceType } from '../types/voice'
+import { type EnsembleKind, VoiceType } from '../types/voice'
 import { VOICE_COLORS } from '../utils/colorPalette'
 import { analyzeVoices, computeStaffVoiceMap, computeVoiceChannelMap, type IdentifyOptions } from '../lib/musicxml/voiceIdentifier'
 import { applyVoiceSettings } from '../lib/audio/synthesizer'
@@ -80,7 +80,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     set({
       voices: get().voices.map((v) =>
         v.id === voiceId
-          ? { ...v, type: newType, color: VOICE_COLORS[newType] ?? '#95a5a6' }
+          ? { ...v, type: newType, color: VOICE_COLORS[newType] ?? VOICE_COLORS[VoiceType.UNASSIGNED] }
           : v
       ),
     })

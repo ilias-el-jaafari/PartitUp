@@ -4,6 +4,7 @@ import { UploadZone } from './components/upload/UploadZone'
 import { ScoreViewer } from './components/score/ScoreViewer'
 import { VoicePanel } from './components/voices/VoicePanel'
 import { PlaybackControls } from './components/audio/PlaybackControls'
+import { ErrorBanner } from './components/ui/ErrorBanner'
 import { useScoreStore } from './stores/scoreStore'
 import { useVoiceStore } from './stores/voiceStore'
 import { usePlaybackStore } from './stores/playbackStore'
@@ -15,6 +16,8 @@ export default function App() {
   const svgContent = useScoreStore((s) => s.svgContent)
   const musicXml = useScoreStore((s) => s.musicXml)
   const practiceXml = useScoreStore((s) => s.practiceXml)
+  const scoreError = useScoreStore((s) => s.error)
+  const clearScoreError = useScoreStore((s) => s.clearError)
   const identifyFromMusicXml = useVoiceStore((s) => s.identifyFromMusicXml)
   const resetVoices = useVoiceStore((s) => s.reset)
   const isIdentified = useVoiceStore((s) => s.isIdentified)
@@ -54,11 +57,26 @@ export default function App() {
     }
   }, [musicXml, isIdentified])
 
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!useScoreStore.getState().hasUnexportedCorrections()) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [])
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="h-dvh flex flex-col overflow-hidden">
       <Header />
       {svgContent ? (
         <>
+          {scoreError && (
+            <div className="px-3 sm:px-4 pt-3">
+              <ErrorBanner message={scoreError} onDismiss={clearScoreError} />
+            </div>
+          )}
           <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
             <ScoreViewer />
             <VoicePanel />
@@ -66,7 +84,7 @@ export default function App() {
           <PlaybackControls />
         </>
       ) : (
-        <main className="flex-1 flex">
+        <main className="flex-1 flex overflow-auto">
           <UploadZone />
         </main>
       )}

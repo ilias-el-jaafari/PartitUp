@@ -428,7 +428,7 @@ export function analyzeVoices(musicXml: string, options: IdentifyOptions = {}): 
       id: `voice-${i}`,
       type,
       label: partLabel || VOICE_LABELS[type],
-      color: VOICE_COLORS[type] ?? '#95a5a6',
+      color: VOICE_COLORS[type] ?? VOICE_COLORS[VoiceType.UNASSIGNED],
       midiChannel: MIDI_CHANNELS[i % MIDI_CHANNELS.length],
       midiProgram: 52,
       visible: true,

@@ -14,7 +14,10 @@ import {
   seekTo,
 } from '../lib/audio/synthesizer'
 import { savePreferences } from '../lib/memory/practiceMemory'
+import { toUserFacingError, USER_ERROR } from '../lib/errors/userFacingError'
 import { useVoiceStore } from './voiceStore'
+
+type FailedAction = 'init' | 'reload' | 'play' | 'export' | null
 
 interface PlaybackState {
   isPlaying: boolean
@@ -24,6 +27,7 @@ interface PlaybackState {
   duration: number
   tempo: number
   error: string | null
+  failedAction: FailedAction
   isExporting: boolean
   exportProgress: number
 
@@ -36,8 +40,12 @@ interface PlaybackState {
   seek: (seconds: number) => void
   updateTime: () => void
   exportWav: (midiBase64: string) => Promise<Blob | null>
+  retry: () => Promise<Blob | null>
+  clearError: () => void
   reset: () => void
 }
+
+let lastMidiBase64: string | null = null
 
 export const usePlaybackStore = create<PlaybackState>((set, get) => ({
   isPlaying: false,
@@ -47,11 +55,13 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
   duration: 0,
   tempo: 1.0,
   error: null,
+  failedAction: null,
   isExporting: false,
   exportProgress: 0,
 
   initAndLoad: async (midiBase64: string) => {
-    set({ isLoading: true, error: null })
+    lastMidiBase64 = midiBase64
+    set({ isLoading: true, error: null, failedAction: null })
     try {
       const timeout = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error('Tiempo de espera agotado cargando audio. Recarga la página e inténtalo de nuevo.')), 60_000)
@@ -76,12 +86,14 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     } catch (err) {
       set({
         isLoading: false,
-        error: err instanceof Error ? err.message : 'Error inicializando audio',
+        error: toUserFacingError(err, USER_ERROR.audio),
+        failedAction: 'init',
       })
     }
   },
 
   reloadMidi: async (midiBase64: string) => {
+    lastMidiBase64 = midiBase64
     // Swap in freshly edited MIDI without the full loading UI, keeping the
     // current voice mute/solo/volume settings.
     try {
@@ -90,18 +102,24 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       const voiceState = useVoiceStore.getState()
       applyVoiceSettings(voiceState.voices, voiceState.channelMap)
       setPlaybackRate(get().tempo)
-      set({ isPlaying: false, currentTime: 0, duration: getDuration() })
+      set({ isPlaying: false, currentTime: 0, duration: getDuration(), error: null, failedAction: null })
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : 'Error recargando audio' })
+      set({
+        error: toUserFacingError(err, USER_ERROR.audio),
+        failedAction: 'reload',
+      })
     }
   },
 
   play: async () => {
     try {
       await audioPlay()
-      set({ isPlaying: true })
+      set({ isPlaying: true, error: null, failedAction: null })
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : 'Error de reproducción' })
+      set({
+        error: toUserFacingError(err, USER_ERROR.audio),
+        failedAction: 'play',
+      })
     }
   },
 
@@ -139,7 +157,8 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
   },
 
   exportWav: async (midiBase64: string) => {
-    set({ isExporting: true, exportProgress: 0 })
+    lastMidiBase64 = midiBase64
+    set({ isExporting: true, exportProgress: 0, error: null, failedAction: null })
     try {
       const blob = await renderToWav(midiBase64, (progress) => {
         set({ exportProgress: progress })
@@ -149,14 +168,35 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     } catch (err) {
       set({
         isExporting: false,
-        error: err instanceof Error ? err.message : 'Error exportando audio',
+        error: toUserFacingError(err, USER_ERROR.export),
+        failedAction: 'export',
       })
       return null
     }
   },
 
+  retry: async () => {
+    const midi = lastMidiBase64
+    const action = get().failedAction
+    if (!midi) return null
+    if (action === 'export') return get().exportWav(midi)
+    if (action === 'play') {
+      await get().play()
+      return null
+    }
+    if (action === 'reload') {
+      await get().reloadMidi(midi)
+      return null
+    }
+    await get().initAndLoad(midi)
+    return null
+  },
+
+  clearError: () => set({ error: null, failedAction: null }),
+
   reset: () => {
     audioStop()
+    lastMidiBase64 = null
     set({
       isPlaying: false,
       isReady: false,
@@ -165,6 +205,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       duration: 0,
       tempo: 1.0,
       error: null,
+      failedAction: null,
       isExporting: false,
       exportProgress: 0,
     })

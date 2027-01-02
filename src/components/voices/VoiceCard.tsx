@@ -26,10 +26,11 @@ export function VoiceCard({ voice }: VoiceCardProps) {
   const changeVoiceType = useVoiceStore((s) => s.changeVoiceType)
   const uncertain = voice.confidence < 0.75
   const [showType, setShowType] = useState(uncertain)
+  const voiceName = voice.type !== VoiceType.UNASSIGNED ? VOICE_LABELS[voice.type] : voice.label
 
   return (
     <div
-      className={`rounded-lg p-3 transition-all border-l-4 ${
+      className={`rounded-lg p-3 border-l-4 ${
         voice.solo
           ? 'bg-blue-50'
           : voice.muted
@@ -53,23 +54,30 @@ export function VoiceCard({ voice }: VoiceCardProps) {
         </span>
 
         <button
+          type="button"
           onClick={() => toggleSolo(voice.id)}
-          className={`p-1.5 rounded transition-colors ${
+          aria-pressed={voice.solo}
+          aria-label={`Solo ${voiceName}`}
+          className={`min-h-11 px-2 rounded flex items-center gap-1 text-xs font-medium ${
             voice.solo
-              ? 'bg-blue-500 text-white'
-              : 'text-gray-400 hover:text-blue-500 hover:bg-blue-50'
+              ? 'bg-blue-600 text-white'
+              : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50'
           }`}
           title={voice.solo ? 'Desactivar solo' : 'Escuchar solo esta voz'}
         >
           <Headphones className="w-4 h-4" />
+          <span>Solo</span>
         </button>
 
         <button
+          type="button"
           onClick={() => toggleMute(voice.id)}
-          className={`p-1.5 rounded transition-colors ${
+          aria-pressed={voice.muted}
+          aria-label={`Silenciar ${voiceName}`}
+          className={`min-h-11 px-2 rounded flex items-center gap-1 text-xs font-medium ${
             voice.muted
-              ? 'bg-red-100 text-red-600'
-              : 'text-gray-400 hover:text-red-500 hover:bg-red-50'
+              ? 'bg-red-100 text-red-700'
+              : 'text-gray-600 hover:text-red-600 hover:bg-red-50'
           }`}
           title={voice.muted ? 'Activar voz' : 'Silenciar voz'}
         >
@@ -78,15 +86,23 @@ export function VoiceCard({ voice }: VoiceCardProps) {
           ) : (
             <Volume2 className="w-4 h-4" />
           )}
+          <span>Silenciar</span>
         </button>
       </div>
+
+      {uncertain && (
+        <p className="text-xs text-amber-800 mb-2">
+          Esta voz no se reconoció con certeza. Elige la cuerda si hace falta.
+        </p>
+      )}
 
       {showType ? (
         <select
           value={voice.type}
           onChange={(e) => changeVoiceType(voice.id, e.target.value as VoiceType)}
-          className="w-full text-sm font-medium rounded border border-gray-200 px-2 py-1 mb-2 bg-white focus:outline-none focus:ring-1 focus:ring-blue-400"
+          className="w-full min-h-11 text-sm font-medium rounded border border-gray-200 px-2 py-1 mb-2 bg-white"
           style={{ borderLeftColor: voice.color, borderLeftWidth: 3 }}
+          aria-label={`Cuerda de ${voiceName}`}
         >
           {ASSIGNABLE_TYPES.map((t) => (
             <option key={t} value={t}>{VOICE_LABELS[t]}</option>
@@ -97,7 +113,7 @@ export function VoiceCard({ voice }: VoiceCardProps) {
         <button
           type="button"
           onClick={() => setShowType(true)}
-          className="text-[11px] text-gray-400 hover:text-gray-600 mb-2"
+          className="min-h-11 text-[11px] text-gray-500 hover:text-gray-700 mb-2"
         >
           Cambiar cuerda
         </button>
@@ -109,8 +125,9 @@ export function VoiceCard({ voice }: VoiceCardProps) {
         max="100"
         value={Math.round(voice.volume * 100)}
         onChange={(e) => setVolume(voice.id, parseInt(e.target.value, 10) / 100)}
-        className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+        className="w-full h-11 accent-current cursor-pointer"
         style={{ accentColor: voice.color }}
+        aria-label={`Volumen de ${voiceName}`}
       />
     </div>
   )

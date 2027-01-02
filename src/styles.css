@@ -1,16 +1,5 @@
 @import "tailwindcss";
 
-:root {
-  --voice-soprano1: #e74c3c;
-  --voice-soprano2: #e67e22;
-  --voice-contralto1: #f1c40f;
-  --voice-contralto2: #2ecc71;
-  --voice-tenor1: #3498db;
-  --voice-tenor2: #9b59b6;
-  --voice-bajo1: #1abc9c;
-  --voice-bajo2: #34495e;
-}
-
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -20,20 +9,52 @@ body {
 
 #root {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
 
 .score-container svg {
-  max-width: 100%;
+  width: 100%;
   height: auto;
+  max-width: none;
+  display: block;
 }
 
-.score-container .note.selected {
-  stroke: #007bff;
+.score-container .note.selected,
+.score-container .note.selected .notehead,
+.score-container .note.selected .stem {
+  stroke: #1d4ed8 !important;
+  fill: #1d4ed8 !important;
   stroke-width: 3px;
 }
 
 .score-container .note.highlighted {
   opacity: 0.9;
+}
+
+:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+button,
+a,
+input,
+select,
+label,
+[role="button"] {
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

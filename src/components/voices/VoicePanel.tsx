@@ -39,7 +39,7 @@ export function VoicePanel() {
                 key={voice.id}
                 type="button"
                 onClick={() => soloVoice(voice.id)}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                className={`min-h-11 px-2.5 py-1 rounded-full text-xs font-medium border ${
                   voice.solo ? 'text-white border-transparent' : 'bg-white text-gray-700 border-gray-200 hover:border-gray-400'
                 }`}
                 style={voice.solo ? { backgroundColor: voice.color, borderColor: voice.color } : undefined}
@@ -52,7 +52,7 @@ export function VoicePanel() {
             <button
               type="button"
               onClick={clearSolo}
-              className="px-2.5 py-1 rounded-full text-xs text-gray-600 border border-gray-200 hover:bg-gray-50"
+              className="min-h-11 px-2.5 py-1 rounded-full text-xs text-gray-600 border border-gray-200 hover:bg-gray-50"
             >
               Escuchar todas
             </button>
@@ -69,7 +69,7 @@ export function VoicePanel() {
                   key={choice.id}
                   type="button"
                   onClick={() => forceEnsemble(choice.id)}
-                  className="px-2 py-0.5 text-[11px] rounded border border-amber-200 text-amber-900 hover:bg-amber-50"
+                  className="min-h-11 px-2 py-1 text-[11px] rounded border border-amber-200 text-amber-900 hover:bg-amber-50"
                 >
                   {choice.label}
                 </button>

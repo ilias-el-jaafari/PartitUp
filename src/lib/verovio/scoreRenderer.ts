@@ -48,10 +48,13 @@ export async function loadScore(musicXml: string): Promise<RenderResult> {
 
   // Repair bar-length and broken ties before Verovio schedules the MIDI.
   const xml = normalizeChoirRhythm(prepareChoirScore(musicXml))
-  tk.loadData(xml)
+  const loaded = tk.loadData(xml)
   const pageCount = tk.getPageCount()
   const svg = tk.renderToSVG(1)
   const mei = (tk as unknown as { getMEI: (o: object) => string }).getMEI({})
+  if (!loaded || pageCount < 1 || !svg || !mei) {
+    throw new Error('No se pudo leer la partitura. Prueba con otro archivo o inténtalo de nuevo.')
+  }
   const sounding = readSoundingNotes(tk)
   const midi = tk.renderToMIDI()
 

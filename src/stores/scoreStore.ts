@@ -6,12 +6,13 @@ import { transposeNotesDiatonic, deleteNotesToRests, restsToNotes } from '../lib
 import { resolveNoteVoices } from '../lib/musicxml/noteVoices'
 import { rewriteMidiChannels, type SoundingNote } from '../lib/audio/midiChannels'
 import { computeVoiceChannelMap } from '../lib/musicxml/voiceIdentifier'
-import { useCorrectionStore, setBeforeVoiceEdit } from './correctionStore'
+import { useCorrectionStore, setBeforeVoiceEdit, setOnCorrectionsChanged } from './correctionStore'
 import { usePlaybackStore } from './playbackStore'
 import { useVoiceStore } from './voiceStore'
 import { useEditHistory, type EditSnapshot } from './editHistoryStore'
 import { requestPracticeRefresh, setPracticeRefresh } from './practiceRefresh'
 import { rememberScore } from '../lib/memory/practiceMemory'
+import { toUserFacingError, USER_ERROR } from '../lib/errors/userFacingError'
 
 interface ScoreState {
   musicXml: string | null
@@ -29,9 +30,15 @@ interface ScoreState {
   error: string | null
   fileName: string | null
   omrMessage: string | null
+  correctionsExported: boolean
 
   loadFile: (file: File) => Promise<void>
   loadMusicXml: (xml: string, name?: string) => Promise<void>
+  retryLoad: () => Promise<void>
+  clearError: () => void
+  markCorrectionsExported: () => void
+  markCorrectionsChanged: () => void
+  hasUnexportedCorrections: () => boolean
   goToPage: (page: number) => Promise<void>
   nextPage: () => Promise<void>
   prevPage: () => Promise<void>
@@ -48,6 +55,7 @@ interface ScoreState {
 }
 
 let activeOmr: AbortController | null = null
+let lastLoad: { kind: 'file'; file: File } | { kind: 'xml'; xml: string; name?: string } | null = null
 
 function extractFifths(musicXml: string | null): number {
   const match = musicXml?.match(/<fifths>\s*(-?\d+)\s*<\/fifths>/)
@@ -72,7 +80,8 @@ async function readFileAsText(file: File): Promise<string> {
 
 function emptyScore(): Pick<ScoreState,
   'musicXml' | 'practiceXml' | 'mei' | 'editedMei' | 'svgContent' | 'rawMidiBase64' | 'fallbackMidiBase64' |
-  'sounding' | 'midiBase64' | 'pageCount' | 'currentPage' | 'isLoading' | 'error' | 'fileName' | 'omrMessage'
+  'sounding' | 'midiBase64' | 'pageCount' | 'currentPage' | 'isLoading' | 'error' | 'fileName' | 'omrMessage' |
+  'correctionsExported'
 > {
   return {
     musicXml: null,
@@ -90,6 +99,7 @@ function emptyScore(): Pick<ScoreState,
     error: null,
     fileName: null,
     omrMessage: null,
+    correctionsExported: true,
   }
 }
 
@@ -97,6 +107,7 @@ export const useScoreStore = create<ScoreState>((set, get) => ({
   ...emptyScore(),
 
   loadFile: async (file: File) => {
+    lastLoad = { kind: 'file', file }
     activeOmr?.abort()
     const controller = new AbortController()
     activeOmr = controller
@@ -147,7 +158,7 @@ export const useScoreStore = create<ScoreState>((set, get) => ({
       set({
         isLoading: false,
         omrMessage: null,
-        error: err instanceof Error ? err.message : 'Error desconocido',
+        error: toUserFacingError(err, USER_ERROR.read),
       })
     } finally {
       if (activeOmr === controller) activeOmr = null
@@ -155,6 +166,7 @@ export const useScoreStore = create<ScoreState>((set, get) => ({
   },
 
   loadMusicXml: async (xml: string, name?: string) => {
+    lastLoad = { kind: 'xml', xml, name }
     set({ isLoading: true, error: null, omrMessage: 'Preparando la partitura…' })
     try {
       const result = await loadScore(xml)
@@ -174,6 +186,7 @@ export const useScoreStore = create<ScoreState>((set, get) => ({
         isLoading: false,
         omrMessage: null,
         fileName,
+        correctionsExported: true,
       })
       const tempo = usePlaybackStore.getState().tempo
       void rememberScore({ fileName: fileName ?? 'partitura', musicXml: xml, tempo })
@@ -181,9 +194,28 @@ export const useScoreStore = create<ScoreState>((set, get) => ({
       set({
         isLoading: false,
         omrMessage: null,
-        error: err instanceof Error ? err.message : 'Error cargando la partitura',
+        error: toUserFacingError(err, USER_ERROR.read),
       })
     }
+  },
+
+  retryLoad: async () => {
+    if (!lastLoad) return
+    if (lastLoad.kind === 'file') await get().loadFile(lastLoad.file)
+    else await get().loadMusicXml(lastLoad.xml, lastLoad.name)
+  },
+
+  clearError: () => set({ error: null }),
+
+  markCorrectionsExported: () => set({ correctionsExported: true }),
+
+  markCorrectionsChanged: () => set({ correctionsExported: false }),
+
+  hasUnexportedCorrections: () => {
+    const { editedMei, correctionsExported } = get()
+    const overrides = useCorrectionStore.getState().noteVoiceOverrides
+    const corrected = Boolean(editedMei) || Object.keys(overrides).length > 0
+    return corrected && !correctionsExported
   },
 
   goToPage: async (page: number) => {
@@ -281,6 +313,7 @@ export const useScoreStore = create<ScoreState>((set, get) => ({
     useVoiceStore.getState().reset()
     useCorrectionStore.getState().reset()
     useEditHistory.getState().reset()
+    lastLoad = null
     set(emptyScore())
   },
 }))
@@ -293,6 +326,10 @@ setBeforeVoiceEdit(() => {
   const state = useScoreStore.getState()
   if (!state.mei && !state.editedMei) return
   useEditHistory.getState().push(captureSnapshot(state))
+})
+
+setOnCorrectionsChanged(() => {
+  useScoreStore.getState().markCorrectionsChanged()
 })
 
 async function restoreSnapshot(
@@ -312,6 +349,7 @@ async function restoreSnapshot(
     sounding: rendered.sounding,
     pageCount: rendered.pageCount,
   })
+  set({ correctionsExported: false, error: null })
   requestPracticeRefresh()
 }
 
@@ -338,7 +376,8 @@ async function applyEdit(
       pageCount: rendered.pageCount,
     })
     requestPracticeRefresh()
+    set({ correctionsExported: false, error: null })
   } catch (err) {
-    set({ error: err instanceof Error ? err.message : 'Error editando la nota' })
+    set({ error: toUserFacingError(err, USER_ERROR.edit) })
   }
 }

@@ -1,3 +1,5 @@
+import { USER_ERROR } from '../errors/userFacingError'
+
 const OMR_API_URL = import.meta.env.VITE_OMR_API_URL || '/api'
 
 // The OMR backend sleeps after inactivity and neural recognition on CPU is slow.
@@ -21,6 +23,15 @@ interface OmrOptions {
   signal?: AbortSignal
 }
 
+async function readJson<T>(response: Response): Promise<T> {
+  const text = await response.text()
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new SyntaxError(USER_ERROR.nonJson)
+  }
+}
+
 function sleep(ms: number, signal?: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(resolve, ms)
@@ -42,7 +53,7 @@ async function processWithJobs(file: File, options: OmrOptions): Promise<OmrResu
     signal: options.signal,
   })
   if (response.status === 404) return 'fallback'
-  const started = await response.json() as { jobId?: string; status?: string; message?: string; musicXml?: string }
+  const started = await readJson<{ jobId?: string; status?: string; message?: string; musicXml?: string }>(response)
   if (!response.ok || !started.jobId) {
     return {
       status: 'error',
@@ -60,7 +71,7 @@ async function processWithJobs(file: File, options: OmrOptions): Promise<OmrResu
       if (jobRes.status === 404) {
         return { status: 'error', musicXml: '', message: 'El reconocimiento se interrumpió. Inténtalo de nuevo.' }
       }
-      const job = await jobRes.json() as OmrProgress & { status?: string; musicXml?: string; message?: string }
+      const job = await readJson<OmrProgress & { status?: string; musicXml?: string; message?: string }>(jobRes)
       options.onProgress?.({
         stage: job.stage ?? 'recognize',
         page: job.page,
@@ -103,7 +114,7 @@ async function processSync(file: File, options: OmrOptions): Promise<OmrResult> 
       body: formData,
       signal: controller.signal,
     })
-    const data = await response.json() as OmrResult
+    const data = await readJson<OmrResult>(response)
     return data
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
@@ -113,6 +124,13 @@ async function processSync(file: File, options: OmrOptions): Promise<OmrResult> 
         message: options.signal?.aborted
           ? 'Reconocimiento cancelado.'
           : 'El servidor de reconocimiento tardó demasiado. Puede estar despertándose — espera un momento e inténtalo de nuevo.',
+      }
+    }
+    if (err instanceof SyntaxError) {
+      return {
+        status: 'error',
+        musicXml: '',
+        message: USER_ERROR.nonJson,
       }
     }
     return {
@@ -133,6 +151,9 @@ export async function processImageOMR(file: File, options: OmrOptions = {}): Pro
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       return { status: 'error', musicXml: '', message: 'Reconocimiento cancelado.' }
+    }
+    if (err instanceof SyntaxError) {
+      return { status: 'error', musicXml: '', message: USER_ERROR.nonJson }
     }
     // Older servers only expose the synchronous endpoint.
   }

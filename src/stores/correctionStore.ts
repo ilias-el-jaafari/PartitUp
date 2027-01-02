@@ -2,9 +2,14 @@ import { create } from 'zustand'
 import { requestPracticeRefresh } from './practiceRefresh'
 
 let beforeVoiceEdit: (() => void) | null = null
+let onCorrectionsChanged: (() => void) | null = null
 
 export function setBeforeVoiceEdit(fn: () => void) {
   beforeVoiceEdit = fn
+}
+
+export function setOnCorrectionsChanged(fn: () => void) {
+  onCorrectionsChanged = fn
 }
 
 interface CorrectionOp {
@@ -92,6 +97,7 @@ export const useCorrectionStore = create<CorrectionState>((set, get) => ({
       selectedNoteIds: new Set(),
     }))
     requestPracticeRefresh()
+    onCorrectionsChanged?.()
   },
 
   replaceOverrides: (overrides, refresh = true) => {
@@ -120,6 +126,7 @@ export const useCorrectionStore = create<CorrectionState>((set, get) => ({
       redoStack: [...state.redoStack, op],
     }))
     requestPracticeRefresh()
+    onCorrectionsChanged?.()
   },
 
   redo: () => {
@@ -138,6 +145,7 @@ export const useCorrectionStore = create<CorrectionState>((set, get) => ({
       undoStack: [...state.undoStack, op],
     }))
     requestPracticeRefresh()
+    onCorrectionsChanged?.()
   },
 
   reset: () => {

@@ -3,6 +3,13 @@ import { useVoiceStore } from '../../stores/voiceStore'
 import { useCorrectionStore } from '../../stores/correctionStore'
 import { useScoreStore } from '../../stores/scoreStore'
 import { resolveNoteVoices } from '../../lib/musicxml/noteVoices'
+import {
+  DIMMED_VOICE_COLOR,
+  DIMMED_VOICE_OPACITY,
+  MUTED_VOICE_OPACITY,
+  UNMAPPED_STAFF_COLOR,
+  UNMAPPED_STAFF_OPACITY,
+} from '../../utils/colorPalette'
 
 interface VoiceHighlighterProps {
   containerRef: React.RefObject<HTMLDivElement | null>
@@ -46,8 +53,8 @@ export function VoiceHighlighter({ containerRef }: VoiceHighlighterProps) {
       if (!voice) continue
 
       const dimmed = hasSolo && !voice.solo
-      const color = dimmed || voice.muted ? '#ccc' : voice.color
-      const opacity = dimmed ? 0.15 : voice.muted ? 0.3 : 1
+      const color = dimmed ? DIMMED_VOICE_COLOR : voice.muted ? DIMMED_VOICE_COLOR : voice.color
+      const opacity = dimmed ? DIMMED_VOICE_OPACITY : voice.muted ? MUTED_VOICE_OPACITY : 1
 
       css += `.score-container svg .staff[data-n="${staffN}"] .note,
 .score-container svg .staff[data-n="${staffN}"] .beam,
@@ -67,9 +74,9 @@ export function VoiceHighlighter({ containerRef }: VoiceHighlighterProps) {
         css += `.score-container svg .staff[data-n="${n}"] .note,
 .score-container svg .staff[data-n="${n}"] .beam,
 .score-container svg .staff[data-n="${n}"] .stem {
-  fill: #d0d0d0 !important;
-  stroke: #d0d0d0 !important;
-  opacity: 0.4;
+  fill: ${UNMAPPED_STAFF_COLOR} !important;
+  stroke: ${UNMAPPED_STAFF_COLOR} !important;
+  opacity: ${UNMAPPED_STAFF_OPACITY};
 }
 `
       }
@@ -85,8 +92,8 @@ export function VoiceHighlighter({ containerRef }: VoiceHighlighterProps) {
       if (!voice) continue
 
       const dimmed = hasSolo && !voice.solo
-      const color = dimmed || voice.muted ? '#ccc' : voice.color
-      const opacity = dimmed ? 0.15 : voice.muted ? 0.3 : 1
+      const color = dimmed ? DIMMED_VOICE_COLOR : voice.muted ? DIMMED_VOICE_COLOR : voice.color
+      const opacity = dimmed ? DIMMED_VOICE_OPACITY : voice.muted ? MUTED_VOICE_OPACITY : 1
       const sel = `.score-container svg [id="${cssEscapeId(noteId)}"]`
 
       css += `${sel}, ${sel} .note, ${sel} .notehead, ${sel} .stem, ${sel} .beam {

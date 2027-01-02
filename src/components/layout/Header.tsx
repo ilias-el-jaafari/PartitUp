@@ -10,6 +10,8 @@ export function Header() {
   const mei = useScoreStore((s) => s.mei)
   const editedMei = useScoreStore((s) => s.editedMei)
   const reset = useScoreStore((s) => s.reset)
+  const markCorrectionsExported = useScoreStore((s) => s.markCorrectionsExported)
+  const hasUnexportedCorrections = useScoreStore((s) => s.hasUnexportedCorrections)
   const overrides = useCorrectionStore((s) => s.noteVoiceOverrides)
   const voices = useVoiceStore((s) => s.voices)
 
@@ -31,6 +33,17 @@ export function Header() {
     a.download = `${base}.musicxml`
     a.click()
     URL.revokeObjectURL(url)
+    markCorrectionsExported()
+  }
+
+  const handleReset = () => {
+    if (hasUnexportedCorrections()) {
+      const ok = window.confirm(
+        'Hay correcciones que aún no has descargado. Si abres otra partitura, se perderán. ¿Quieres continuar?'
+      )
+      if (!ok) return
+    }
+    reset()
   }
 
   const corrected = Boolean(editedMei) || Object.keys(overrides).length > 0
@@ -51,8 +64,9 @@ export function Header() {
         <div className="flex items-center gap-2 shrink-0">
           {musicXml && (
             <button
+              type="button"
               onClick={downloadMusicXml}
-              className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-blue-600 px-3 py-1 rounded hover:bg-blue-50 transition-colors"
+              className="flex items-center gap-1.5 min-h-11 text-sm text-gray-600 hover:text-blue-600 px-3 py-2 rounded hover:bg-blue-50"
               title={corrected ? 'Descargar MusicXML con tus correcciones' : 'Descargar MusicXML'}
             >
               <Download className="w-4 h-4" />
@@ -60,8 +74,9 @@ export function Header() {
             </button>
           )}
           <button
-            onClick={reset}
-            className="text-sm text-gray-500 hover:text-gray-700 px-3 py-1 rounded hover:bg-gray-100 transition-colors"
+            type="button"
+            onClick={handleReset}
+            className="min-h-11 text-sm text-gray-500 hover:text-gray-700 px-3 py-2 rounded hover:bg-gray-100"
           >
             Nueva partitura
           </button>
